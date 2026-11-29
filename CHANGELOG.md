@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4 (2026-11-29)
+
+- Problem map: the side you queue is shown on the button itself - the chosen **Match neighbour** button turns orange with dark text, and the other stays grey, so the direction you picked is visible without reading the queue line. Choosing the opposite side replaces the queued direction (a seam is fixed one way), and a seam that is already queued shows its side again when you select it.
+
+## 1.0.3 (2026-11-29)
+
+- The version is on screen: under the tagline in the header and in the title bar, read from the build itself.
+- Problem map: clicking a height seam shows **both sides** of the edge - the cell and the plugin on each side, whether that plugin is the base game, and which mod each hand fix would lean toward. The 3D view shows the same panel, so a seam picked there reads exactly as it does in the map.
+
 ## 0.2.0 (2026-11-29)
 
 - Problem map: a height seam you click now offers **Match neighbour** in both directions - pull this cell's edge onto the neighbour's, or the neighbour's onto this one's. The chosen side is moved, the change fades out over four vertices, the heights are re-encoded and the affected normals recomputed; the cell keeps its references, water and flags. The fix is queued per MO2 instance ("Tamriel (5,-2) -> (5,-1)") and applied by the next Generate **before** the seam guard, so a hand fix is encoded and guarded exactly like a generated cell: if it opens a seam the guard cannot settle, the guard reverts it. A repeated or non-adjacent fix is refused, and the log says which.

@@ -107,10 +107,9 @@ The release is an unsigned build, and Defender's machine-learning heuristic some
 uploaded, unsigned archive `Trojan:Script/Wacatac.B!ml` (threat ID 2147735503) the moment it is
 downloaded from GitHub. The archive is what gets flagged: `Groundskeeper.exe` inside it scans clean on
 its own - the 0.2.0 asset was repacked with 7-Zip for exactly that reason, contents unchanged. Check what
-you downloaded against the SHA-256 on the release page (0.2.0:
-`a88234fb2515df3312be9f7904b127b72c59ba0ca42c0bf2b9e10912654104af`), or fetch it without a browser:
+you downloaded against the SHA-256 listed on the release page, or fetch it without a browser:
 
-    gh release download v0.2.0 -R CageTV/Groundskeeper
+    gh release download v1.0.4 -R CageTV/Groundskeeper
 
 If Defender still quarantines it, allow it from **Windows Security > Virus & threat protection >
 Protection history**, or report the false positive at <https://www.microsoft.com/en-us/wdsi/filesubmission>

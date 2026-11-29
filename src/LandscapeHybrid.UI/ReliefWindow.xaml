@@ -27,7 +27,8 @@
             <TextBlock x:Name="Hint" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="12,0,0,10" Foreground="{StaticResource Muted}"
                        Text="Drag to rotate, right-drag to pan, wheel to zoom."/>
         </Grid>
-        <StackPanel Grid.Column="1" Margin="12">
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+            <StackPanel Margin="12">
             <TextBlock x:Name="Heading" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock x:Name="Info" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,2,0,10"/>
             <Grid Margin="0,0,0,2">
@@ -59,6 +60,28 @@
             <TextBlock Text="Selected" Margin="0,12,0,2" FontWeight="SemiBold"/>
             <TextBlock x:Name="Selection" TextWrapping="Wrap" MinHeight="48" Text="Click a mark in the 3D view (a floating object or a seam)."/>
             <Button x:Name="CopyButton" Content="Copy console command" Click="Copy_Click" IsEnabled="False" HorizontalAlignment="Left"/>
+            <Border x:Name="SidesPanel" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
+                    CornerRadius="4" Padding="8,6" Margin="0,2,0,6" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="The two sides of this edge" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                    <Grid Margin="0,2,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="This cell" Style="{StaticResource Hint}" Margin="0,0,6,0"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" x:Name="SideACell" FontFamily="Consolas" FontSize="12" Margin="0,0,8,0"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" x:Name="SideAPlugin" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Neighbour" Style="{StaticResource Hint}" Margin="0,0,6,0"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" x:Name="SideBCell" FontFamily="Consolas" FontSize="12" Margin="0,0,8,0"/>
+                        <TextBlock Grid.Row="1" Grid.Column="2" x:Name="SideBPlugin" TextWrapping="Wrap"/>
+                    </Grid>
+                    <TextBlock x:Name="SidesInfo" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="SidesLeans" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+            </Border>
             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="player.moveto uses the load-order slots of the plugins that were scanned. If you change your plugin list, press Scan again before using it."/>
             <TextBlock Text="Legend" Margin="0,12,0,2" FontWeight="SemiBold"/>
             <TextBlock TextWrapping="Wrap" Foreground="#FFFF5A4F" Text="Red wall: height step across a cell edge (the wall is the step)."/>
@@ -66,6 +89,7 @@
             <TextBlock TextWrapping="Wrap" Foreground="#FFC768D8" Text="Purple strip: texture seam."/>
             <TextBlock TextWrapping="Wrap" Foreground="#FFFFB32B" Text="Amber post: a floating object left alone, drawn where it is (block = the object, post = the gap to the ground)."/>
             <TextBlock TextWrapping="Wrap" Foreground="White" Text="White: the mark you picked on the map."/>
-        </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Window>

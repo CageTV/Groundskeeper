@@ -116,26 +116,59 @@ public partial class ProblemMapWindow : Window
         _ => m.Severity,
     };
 
-    static string Row(ProblemMark m) => m.Kind switch
+    // One row: what the mark is, then - for a seam - the plugins that own each side of the edge it sits on.
+    static System.Windows.FrameworkElement Row(ProblemMark m)
     {
-        ProblemKind.HeightSeam => $"Height step {m.Severity:F0}u   ({m.X},{m.Y}) | ({m.X2},{m.Y2})",
-        ProblemKind.WaterSeam => $"Water {m.Severity:F0}/33 exposed   ({m.X},{m.Y}) | ({m.X2},{m.Y2})",
-        ProblemKind.TextureSeam => $"Texture   ({m.X},{m.Y}) | ({m.X2},{m.Y2})",
-        _ => $"Floating {m.Severity:F0}u   cell ({m.X},{m.Y})",
-    };
+        var head = m.Kind switch
+        {
+            ProblemKind.HeightSeam => $"Height step {m.Severity:F0}u   ({m.X},{m.Y}) | ({m.X2},{m.Y2})",
+            ProblemKind.WaterSeam => $"Water {m.Severity:F0}/33 exposed   ({m.X},{m.Y}) | ({m.X2},{m.Y2})",
+            ProblemKind.TextureSeam => $"Texture   ({m.X},{m.Y}) | ({m.X2},{m.Y2})",
+            _ => $"Floating {m.Severity:F0}u   cell ({m.X},{m.Y})",
+        };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = head });
+        if (m.PluginA is not null || m.PluginB is not null)
+            panel.Children.Add(new TextBlock
+            {
+                Text = $"{m.PluginA ?? "?"}   |   {m.PluginB ?? "?"}",
+                FontSize = 11,
+                Opacity = 0.65,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+        return panel;
+    }
 
     void ShowDetails(ProblemMark? m)
     {
         CopyButton.IsEnabled = m is not null;
         if (m is not null) ReliefButton.IsEnabled = true;
         Details.Text = m is null ? "Nothing selected." : $"{m.Detail}\n{m.ConsoleCommand}";
-        var seam = m is { Kind: ProblemKind.HeightSeam };
-        FixPanel.Visibility = seam ? Visibility.Visible : Visibility.Collapsed;
-        if (seam && m is not null)
-        {
-            FixFromButton.Content = $"Move ({m.X},{m.Y}) onto ({m.X2},{m.Y2})";
-            FixToButton.Content = $"Move ({m.X2},{m.Y2}) onto ({m.X},{m.Y})";
-        }
+        // Every seam has two sides worth naming; only a height seam can be closed by matching the neighbour.
+        var sides = m is not null && (m.PluginA is not null || m.PluginB is not null);
+        FixPanel.Visibility = sides ? Visibility.Visible : Visibility.Collapsed;
+        MatchPanel.Visibility = m is { Kind: ProblemKind.HeightSeam } ? Visibility.Visible : Visibility.Collapsed;
+        UpdateChosen(m);
+        if (m is null || !sides) return;
+
+        // The two sides. ManualSeamFixer pulls the FROM cell's edge onto the TO cell's, so afterwards that edge holds
+        // the TO cell's terrain: the fix leans toward the TO cell's plugin. ProblemSides words that for the 3D view too.
+        SideACell.Text = $"({m.X},{m.Y})";
+        SideAPlugin.Text = ProblemSides.Owner(m.PluginA, m.PluginABase);
+        SideBCell.Text = $"({m.X2},{m.Y2})";
+        SideBPlugin.Text = ProblemSides.Owner(m.PluginB, m.PluginBBase);
+        var info = ProblemSides.Info(m);
+        FixInfo.Text = info;
+        FixInfo.Visibility = info.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (m.Kind != ProblemKind.HeightSeam) return;
+
+        FixFromButton.Content = $"Move ({m.X},{m.Y}) onto ({m.X2},{m.Y2})";
+        FixToButton.Content = $"Move ({m.X2},{m.Y2}) onto ({m.X},{m.Y})";
+        var note = ProblemSides.SamePluginNote(m);
+        FixLeans.Text =
+            $"First button: {ProblemSides.Lean(m, true)}\n" +
+            $"Second button: {ProblemSides.Lean(m, false)}" + (note.Length > 0 ? "\n" + note : "");
     }
 
     // ---- hand fixes: match a selected height seam's neighbour ----
@@ -150,7 +183,11 @@ public partial class ProblemMapWindow : Window
         var fix = moveFirst
             ? new SeamFinder.Core.ManualSeamFix(SelectedWorld, m.X, m.Y, m.X2, m.Y2)
             : new SeamFinder.Core.ManualSeamFix(SelectedWorld, m.X2, m.Y2, m.X, m.Y);
+        // A seam is fixed one way: choosing the other side replaces the queued direction instead of queuing both.
+        Fixes.RemoveAll(f => f.Worldspace.Equals(fix.Worldspace, StringComparison.OrdinalIgnoreCase)
+            && f.FromX == fix.ToX && f.FromY == fix.ToY && f.ToX == fix.FromX && f.ToY == fix.FromY);
         if (!Fixes.Contains(fix)) Fixes.Add(fix);
+        UpdateChosen(m);
         UpdateQueued();
     }
 
@@ -170,6 +207,19 @@ public partial class ProblemMapWindow : Window
         var shown = string.Join("; ", Fixes.Take(3).Select(f => f.ToString()));
         FixQueued.Text = $"{Fixes.Count} fix(es) queued" + (Fixes.Count > 3 ? $" (first three: {shown}, ...)" : $": {shown}")
             + ". Press Preview in the main window to see what they would do (it writes nothing), then Generate to write them. Scan again: a fixed seam should no longer be marked.";
+    }
+
+    /// <summary>The queued direction is drawn on its button (orange with dark text): the line below says what was
+    /// queued, the button says which side of this seam you chose. Both stay grey when nothing is queued.</summary>
+    void UpdateChosen(ProblemMark? m)
+    {
+        var seam = m is { Kind: ProblemKind.HeightSeam } h ? h : null;
+        bool Queued(int fromX, int fromY, int toX, int toY) =>
+            Fixes.Contains(new SeamFinder.Core.ManualSeamFix(SelectedWorld, fromX, fromY, toX, toY));
+        var from = seam is not null && Queued(seam.X, seam.Y, seam.X2, seam.Y2);
+        var to = seam is not null && Queued(seam.X2, seam.Y2, seam.X, seam.Y);
+        FixFromButton.Style = (Style)FindResource(from ? "SideButtonChosen" : "SideButton");
+        FixToButton.Style = (Style)FindResource(to ? "SideButtonChosen" : "SideButton");
     }
 
     void SelectInList(ProblemMark m)

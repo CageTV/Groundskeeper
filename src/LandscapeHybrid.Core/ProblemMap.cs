@@ -12,6 +12,25 @@ public sealed record ProblemMark(string Worldspace, int X, int Y, int X2, int Y2
 {
     public string ConsoleCommand => $"cow {Worldspace} {X} {Y}";
 
+    /// <summary>Seams only: the plugin whose terrain wins on each side of the shared edge. A is the cell at (X,Y),
+    /// B the neighbour at (X2,Y2), which is the side the detector compared from.</summary>
+    public string? PluginA { get; init; }
+    public string? PluginB { get; init; }
+    /// <summary>Seams only: true when that side comes from Skyrim, a DLC or Creation Club content.</summary>
+    public bool PluginABase { get; init; }
+    public bool PluginBBase { get; init; }
+    /// <summary>Height seams only: the side of cell A the shared edge is on - North or East, the only two compared.</summary>
+    public string? Edge { get; init; }
+    /// <summary>Height seams only: 0-32, where along the edge the step is worst.</summary>
+    public int? WorstVertex { get; init; }
+    /// <summary>Height seams only: standard deviation of both cells' heights - how rugged the ground is, i.e. how
+    /// visible a step will look next to it.</summary>
+    public double? Roughness { get; init; }
+    /// <summary>Seams only: both sides belong to the same plugin, so the seam is inside that mod's own terrain.</summary>
+    public bool SamePlugin { get; init; }
+    /// <summary>Height seams only: exactly one side is Bethesda terrain, so the other side is a mod's edit of it.</summary>
+    public bool ModVsBase { get; init; }
+
     /// <summary>Floating objects only: where the object is (game units) and the ground height under it, so the 3D view can draw it in place.</summary>
     public double? WorldX { get; init; }
     public double? WorldY { get; init; }
@@ -76,8 +95,19 @@ public static partial class HybridRunner
         foreach (var f in Rows(seamT.Result))
         {
             // Worldspace,Edge,CellA_X,CellA_Y,PluginA,CellB_X,CellB_Y,PluginB,SamePlugin,ModVsBaseEdge,LocalRoughness,MaxDeltaUnits,WorstVertex
-            if (f.Length < 12 || !Int(f[2], out var ax) || !Int(f[3], out var ay) || !Int(f[5], out var bx) || !Int(f[6], out var by) || !Dbl(f[11], out var d)) continue;
-            marks.Add(new(f[0], ax, ay, bx, by, ProblemKind.HeightSeam, d, $"Ground height steps by {d:F0} units across the edge: {f[4]} | {f[7]}.", Official(f[4]) && Official(f[7])));
+            if (f.Length < 13 || !Int(f[2], out var ax) || !Int(f[3], out var ay) || !Int(f[5], out var bx) || !Int(f[6], out var by) || !Dbl(f[11], out var d)) continue;
+            marks.Add(new(f[0], ax, ay, bx, by, ProblemKind.HeightSeam, d, $"Ground height steps by {d:F0} units across the edge: {f[4]} | {f[7]}.", Official(f[4]) && Official(f[7]))
+            {
+                PluginA = f[4],
+                PluginB = f[7],
+                PluginABase = Official(f[4]),
+                PluginBBase = Official(f[7]),
+                Edge = f[1],
+                SamePlugin = bool.TryParse(f[8], out var same) && same,
+                ModVsBase = bool.TryParse(f[9], out var modVsBase) && modVsBase,
+                Roughness = Dbl(f[10], out var rough) ? rough : null,
+                WorstVertex = Int(f[12], out var worst) ? worst : null,
+            });
         }
         foreach (var f in Rows(texT.Result))
         {
@@ -86,11 +116,25 @@ public static partial class HybridRunner
             var foreign = f[11].Equals("Foreign", StringComparison.OrdinalIgnoreCase);
             var kindText = foreign ? "no texture in common" : "a bridging texture exists";
             marks.Add(new(f[0], ax, ay, bx, by, ProblemKind.TextureSeam, foreign ? 2 : 1,
-                $"Ground texture changes abruptly across the edge ({kindText}): {f[4]} | {f[7]}.", Official(f[4]) && Official(f[7])));
+                $"Ground texture changes abruptly across the edge ({kindText}): {f[4]} | {f[7]}.", Official(f[4]) && Official(f[7]))
+            {
+                PluginA = f[4],
+                PluginB = f[7],
+                PluginABase = Official(f[4]),
+                PluginBBase = Official(f[7]),
+                SamePlugin = f[4] == f[7],
+            });
         }
         foreach (var r in waterT.Result)
             marks.Add(new(r.Worldspace, r.X1, r.Y1, r.X2, r.Y2, ProblemKind.WaterSeam, r.ExposedVertices,
-                $"Possible water seam, {r.Kind}: {r.ExposedVertices} of 33 edge vertices below the higher water plane ({r.Plugin1} | {r.Plugin2}).", Official(r.Plugin1) && Official(r.Plugin2)));
+                $"Possible water seam, {r.Kind}: {r.ExposedVertices} of 33 edge vertices below the higher water plane ({r.Plugin1} | {r.Plugin2}).", Official(r.Plugin1) && Official(r.Plugin2))
+            {
+                PluginA = r.Plugin1,
+                PluginB = r.Plugin2,
+                PluginABase = Official(r.Plugin1),
+                PluginBBase = Official(r.Plugin2),
+                SamePlugin = r.Plugin1 == r.Plugin2,
+            });
         foreach (var f in Rows(floatT.Result))
         {
             // Worldspace,CellX,CellY,OwnerPlugin,RefFormID,BaseFormID,BaseEditorID,WorldX,WorldY,RefZ,TerrainZ,Delta

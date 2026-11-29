@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -44,9 +45,24 @@ public partial class MainWindow : Window
     // seam repairs queued in the problem map: carried through Collect into the next run and saved with the settings
     readonly List<SeamFinder.Core.ManualSeamFix> _manualFixes = new();
 
+    // the version this build was made from (<Version> in LandscapeHybrid.UI.csproj), shown under the
+    // tagline and in the title bar
+    static string AppVersion
+    {
+        get
+        {
+            var v = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (string.IsNullOrWhiteSpace(v)) return "0.0.0";
+            var plus = v.IndexOf('+');     // the SDK appends "+<commit>" when built in a git checkout
+            return plus < 0 ? v : v[..plus];
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"Groundskeeper {AppVersion}";
+        VersionText.Text = "v" + AppVersion;
         Load();
         _loading = false;
         ApplyMode();

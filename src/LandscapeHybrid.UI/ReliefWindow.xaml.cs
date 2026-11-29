@@ -35,7 +35,8 @@ public partial class ReliefWindow : Window
     public ReliefWindow(ReliefSession session, string worldspace, int cx, int cy, IEnumerable<ProblemMark> marks, ProblemMark? selected)
     {
         InitializeComponent();
-        _session = session; _world = worldspace; _cx = cx; _cy = cy; _marks = marks.ToList(); _selected = selected;
+        _session = session; _world = worldspace; _cx = cx; _cy = cy; _marks = marks.ToList();
+        ShowSelected(selected);
         _ready = true;
         Catcher.MouseLeftButtonDown += (s, e) => { _drag = e.GetPosition(Catcher); _downAt = _drag.Value; _panning = false; Catcher.CaptureMouse(); };
         Catcher.MouseLeftButtonUp += (s, e) =>
@@ -335,10 +336,38 @@ public partial class ReliefWindow : Window
             return HitTestResultBehavior.Continue;
         }, new PointHitTestParameters(p));
         if (found is null) return;
-        _selected = found;
-        Selection.Text = $"{found.Detail}\n{GoCommand(found)}" + (found.Kind == ProblemKind.FloatingObject ? $"\n(cell only: {found.ConsoleCommand})" : "");
-        CopyButton.IsEnabled = true;
+        ShowSelected(found);
         Rebuild();
+    }
+
+    /// <summary>The picked mark, its two sides, and which mod the edge would follow if the two cells were matched.</summary>
+    void ShowSelected(ProblemMark? m)
+    {
+        _selected = m;
+        CopyButton.IsEnabled = m is not null;
+        Selection.Text = m is null
+            ? "Click a mark in the 3D view (a floating object or a seam)."
+            : $"{m.Detail}\n{GoCommand(m)}" + (m.Kind == ProblemKind.FloatingObject ? $"\n(cell only: {m.ConsoleCommand})" : "");
+        if (m is null) return;
+
+        var sides = m.PluginA is not null || m.PluginB is not null;
+        SidesPanel.Visibility = sides ? Visibility.Visible : Visibility.Collapsed;
+        if (!sides) return;
+        SideACell.Text = $"({m.X},{m.Y})";
+        SideAPlugin.Text = ProblemSides.Owner(m.PluginA, m.PluginABase);
+        SideBCell.Text = $"({m.X2},{m.Y2})";
+        SideBPlugin.Text = ProblemSides.Owner(m.PluginB, m.PluginBBase);
+        var info = ProblemSides.Info(m);
+        SidesInfo.Text = info;
+        SidesInfo.Visibility = info.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // Only a height seam can be closed by matching the cells; the other marks just show who holds each side.
+        SidesLeans.Visibility = m.Kind == ProblemKind.HeightSeam ? Visibility.Visible : Visibility.Collapsed;
+        if (m.Kind != ProblemKind.HeightSeam) return;
+        var note = ProblemSides.SamePluginNote(m);
+        SidesLeans.Text =
+            $"Move this cell onto the neighbour: {ProblemSides.Lean(m, true)}\n" +
+            $"Move the neighbour onto this cell: {ProblemSides.Lean(m, false)}" + (note.Length > 0 ? "\n" + note : "");
     }
 
     void Copy_Click(object sender, RoutedEventArgs e)
@@ -369,7 +398,7 @@ public partial class ReliefWindow : Window
     void Layer_Changed(object sender, RoutedEventArgs e) { if (_ready && _grid is not null) Rebuild(); }
     async void Radius_Changed(object sender, RoutedEventArgs e) { if (_ready && IsLoaded) await LoadAsync(); }
 
-    async Task Move(int dx, int dy) { _cx += dx; _cy += dy; _selected = null; Selection.Text = ""; CopyButton.IsEnabled = false; await LoadAsync(); }
+    async Task Move(int dx, int dy) { _cx += dx; _cy += dy; ShowSelected(null); await LoadAsync(); }
     async void North_Click(object s, RoutedEventArgs e) => await Move(0, 1);
     async void South_Click(object s, RoutedEventArgs e) => await Move(0, -1);
     async void East_Click(object s, RoutedEventArgs e) => await Move(1, 0);

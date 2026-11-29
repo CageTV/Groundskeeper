@@ -9,6 +9,13 @@
         <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
         <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Setter Property="Margin" Value="0,3,0,3"/></Style>
         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="0,3,6,3"/></Style>
+        <!-- The two ways to match a seam: grey until queued, then orange with dark text, so the chosen side is on the button itself -->
+        <Style x:Key="SideButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="0,3,6,3"/>
+        </Style>
+        <Style x:Key="SideButtonChosen" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="0,3,6,3"/>
+        </Style>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -67,12 +74,31 @@
                 <Border x:Name="FixPanel" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
                         CornerRadius="4" Padding="8,6" Margin="0,0,0,6" Visibility="Collapsed">
                     <StackPanel>
-                        <TextBlock Text="Match neighbour: move one cell's edge onto the other's, fading the change out over four vertices." TextWrapping="Wrap" Style="{StaticResource Hint}"/>
-                        <WrapPanel Margin="0,5,0,0">
-                            <Button x:Name="FixFromButton" Click="FixFrom_Click" ToolTip="Pull this cell's edge onto the neighbouring cell's edge. Only one cell is written."/>
-                            <Button x:Name="FixToButton" Click="FixTo_Click" ToolTip="Pull the neighbouring cell's edge onto this cell's edge. Only one cell is written."/>
-                        </WrapPanel>
-                        <TextBlock x:Name="FixQueued" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock Text="The two sides of this edge" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                        <Grid Margin="0,2,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="70"/>
+                                <ColumnDefinition Width="Auto" MinWidth="58"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="This cell" Style="{StaticResource Hint}" Margin="0,0,6,0"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" x:Name="SideACell" FontFamily="Consolas" FontSize="12" Margin="0,0,8,0"/>
+                            <TextBlock Grid.Row="0" Grid.Column="2" x:Name="SideAPlugin" TextWrapping="Wrap"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Neighbour" Style="{StaticResource Hint}" Margin="0,0,6,0"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="SideBCell" FontFamily="Consolas" FontSize="12" Margin="0,0,8,0"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" x:Name="SideBPlugin" TextWrapping="Wrap"/>
+                        </Grid>
+                        <TextBlock x:Name="FixInfo" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        <StackPanel x:Name="MatchPanel">
+                            <TextBlock Text="Match neighbour: move one cell's edge onto the other's, fading the change out over four vertices. The edge then follows the other cell's mod; only the cell you move is written." TextWrapping="Wrap" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+                            <WrapPanel Margin="0,5,0,0">
+                                <Button x:Name="FixFromButton" Style="{StaticResource SideButton}" Click="FixFrom_Click" ToolTip="Pull this cell's edge onto the neighbouring cell's edge. Only one cell is written."/>
+                                <Button x:Name="FixToButton" Style="{StaticResource SideButton}" Click="FixTo_Click" ToolTip="Pull the neighbouring cell's edge onto this cell's edge. Only one cell is written."/>
+                            </WrapPanel>
+                            <TextBlock x:Name="FixLeans" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="FixQueued" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <WrapPanel>
