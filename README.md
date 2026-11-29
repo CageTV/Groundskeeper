@@ -101,6 +101,20 @@ first. Or build from source (see below).
    is still a manual fix in the Creation Kit or a patch of your own; the map gives you the cell and the
    console command. Apart from the queued fixes, the map writes nothing.
 
+### If Windows Defender flags the download
+
+The release is an unsigned build, and Defender's machine-learning heuristic sometimes names a freshly
+uploaded, unsigned archive `Trojan:Script/Wacatac.B!ml` (threat ID 2147735503) the moment it is
+downloaded from GitHub. The archive is what gets flagged: `Groundskeeper.exe` inside it scans clean on
+its own. Check what you downloaded against the SHA-256 on the release page (0.2.0:
+`a58795b10d8b77f1901ab9c06d26643e4984343fa725dbd591df1bf40e0cd2cd`), or fetch it without a browser:
+
+    gh release download v0.2.0 -R CageTV/Groundskeeper
+
+If Defender still quarantines it, allow it from **Windows Security > Virus & threat protection >
+Protection history**, or report the false positive at <https://www.microsoft.com/en-us/wdsi/filesubmission>
+so it is fixed for everyone. A code-signing certificate is the long-term fix; there is none yet.
+
 ### Command line
 
 ```
