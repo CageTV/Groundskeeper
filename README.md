@@ -106,8 +106,9 @@ first. Or build from source (see below).
 The release is an unsigned build, and Defender's machine-learning heuristic sometimes names a freshly
 uploaded, unsigned archive `Trojan:Script/Wacatac.B!ml` (threat ID 2147735503) the moment it is
 downloaded from GitHub. The archive is what gets flagged: `Groundskeeper.exe` inside it scans clean on
-its own. Check what you downloaded against the SHA-256 on the release page (0.2.0:
-`a58795b10d8b77f1901ab9c06d26643e4984343fa725dbd591df1bf40e0cd2cd`), or fetch it without a browser:
+its own - the 0.2.0 asset was repacked with 7-Zip for exactly that reason, contents unchanged. Check what
+you downloaded against the SHA-256 on the release page (0.2.0:
+`a88234fb2515df3312be9f7904b127b72c59ba0ca42c0bf2b9e10912654104af`), or fetch it without a browser:
 
     gh release download v0.2.0 -R CageTV/Groundskeeper
 
