@@ -22,11 +22,11 @@ public static class EdgeGuard
     public sealed record Result(int CellsAdjusted, int EdgesRepaired, int CellsReverted, IReadOnlyList<string> Messages);
 
     /// <summary>A gap this small is the heightmap's own rounding, not a seam (one raw VHGT step is 8 units).</summary>
-    const float Tolerance = 8f;
+    internal const float Tolerance = 8f;
     /// <summary>The plugin must have made the gap this much worse than it was before to count as introduced.</summary>
     const float WorseBy = 4f;
     /// <summary>Vertices over which an edge correction fades out toward the cell's interior.</summary>
-    const int BlendWidth = 4;
+    internal const int BlendWidth = 4;
     /// <summary>VHGT stores each step as a signed byte of 8 units; keep clear of the 1016 limit.</summary>
     const float MaxStep = 1000f;
 
@@ -169,7 +169,7 @@ public static class EdgeGuard
     // ---- geometry ----
 
     /// <summary>Largest height difference along the edge shared with a neighbour in direction (dx,dy).</summary>
-    static float EdgeGap(float[,] cell, int dx, int dy, float[,] neighbour)
+    internal static float EdgeGap(float[,] cell, int dx, int dy, float[,] neighbour)
     {
         float max = 0;
         for (var i = 0; i <= 32; i++)
@@ -202,7 +202,7 @@ public static class EdgeGuard
     };
 
     /// <summary>Move this cell's edge onto the neighbour's edge and fade the change out over the next vertices inward.</summary>
-    static void PullEdge(float[,] cell, int dx, int dy, float[,] neighbour)
+    internal static void PullEdge(float[,] cell, int dx, int dy, float[,] neighbour)
     {
         for (var i = 0; i <= 32; i++)
         {
@@ -218,7 +218,7 @@ public static class EdgeGuard
         }
     }
 
-    static float MaxAdjacentStep(float[,] h)
+    internal static float MaxAdjacentStep(float[,] h)
     {
         float max = 0;
         for (var x = 0; x <= 32; x++)
@@ -232,7 +232,7 @@ public static class EdgeGuard
 
     /// <summary>Heights back into VHGT (offset + signed 8-unit steps), each step measured from the already-quantised previous vertex so
     /// rounding never accumulates along a row. Returns the quantised heights the game will actually see.</summary>
-    static (float Offset, sbyte[,] Deltas, float[,] Decoded) Encode(float[,] target)
+    internal static (float Offset, sbyte[,] Deltas, float[,] Decoded) Encode(float[,] target)
     {
         var deltas = new sbyte[33, 33];
         var dec = new float[33, 33];
@@ -260,7 +260,7 @@ public static class EdgeGuard
 
     /// <summary>Recompute the stored normal of every vertex whose surroundings changed. Skyrim stores them as signed bytes (value/127);
     /// central differences over the 128-unit vertex spacing agree with the game's own to about 1 degree on vanilla terrain.</summary>
-    static void RecomputeNormals(Landscape land, float[,] before, float[,] after)
+    internal static void RecomputeNormals(Landscape land, float[,] before, float[,] after)
     {
         if (land.VertexNormals is null) return;
         bool Moved(int x, int y) => x is >= 0 and <= 32 && y is >= 0 and <= 32 && Math.Abs(after[x, y] - before[x, y]) > 0.5f;

@@ -64,13 +64,25 @@
                      SelectionChanged="ProblemList_Changed" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
             <StackPanel Grid.Row="3" Margin="0,8,0,0">
                 <TextBlock x:Name="Details" TextWrapping="Wrap" Margin="0,0,0,6" MinHeight="64"/>
+                <Border x:Name="FixPanel" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
+                        CornerRadius="4" Padding="8,6" Margin="0,0,0,6" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Match neighbour: move one cell's edge onto the other's, fading the change out over four vertices." TextWrapping="Wrap" Style="{StaticResource Hint}"/>
+                        <WrapPanel Margin="0,5,0,0">
+                            <Button x:Name="FixFromButton" Click="FixFrom_Click" ToolTip="Pull this cell's edge onto the neighbouring cell's edge. Only one cell is written."/>
+                            <Button x:Name="FixToButton" Click="FixTo_Click" ToolTip="Pull the neighbouring cell's edge onto this cell's edge. Only one cell is written."/>
+                        </WrapPanel>
+                        <TextBlock x:Name="FixQueued" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
                 <WrapPanel>
+                    <Button x:Name="GenerateButton" Content="Generate" Style="{StaticResource PrimaryButton}" Click="Generate_Click" ToolTip="Closes this map and runs the full Generate, which writes and guards the queued fixes."/>
                     <Button x:Name="ReliefButton" Content="3D view" Click="Relief_Click" IsEnabled="False" ToolTip="Open the terrain around the selected mark (or the last cell you clicked) as a 3D model."/>
                     <Button x:Name="CopyButton" Content="Copy console command" Click="Copy_Click" IsEnabled="False" ToolTip="Paste it in the game console (~): it moves you to that cell."/>
                     <Button Content="Export CSV..." Click="Export_Click"/>
                     <Button x:Name="RescanButton" Content="Scan again" Click="Rescan_Click"/>
                 </WrapPanel>
-                <TextBlock Text="Marks are candidates, not proof: a river or waterfall can legitimately step between cells. Fix terrain in the Creation Kit, or in a patch of your own." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <TextBlock Text="Marks are candidates, not proof: a river or waterfall can legitimately step between cells. On a height seam, Match neighbour queues a fix; Generate writes and guards it like any other cell. Anything else is Creation Kit work." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
             </StackPanel>
         </Grid>
     </Grid>

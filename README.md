@@ -42,7 +42,7 @@ should win? The old tools answered it with a built-in trust list and then silent
 | **Water mods** | Protects the water mods you tick (CS Water Mod, Water for ENB, RealisticWaterTwo, Simplicity of Sea and anything else with "water" in its name). Wherever another plugin overwrote one, its water is restored. The list is in priority order: first wins. |
 | **Water seam report** | Read-only (command line, `--water-report`). Lists neighbouring cells whose water height, type or presence disagrees where the shared edge is below the water, as a CSV with the winning plugin of each cell. Rivers and waterfalls legitimately step between cells, so these are candidates to check in game, not a fix. |
 | **Seam guard** | Runs on every cell Groundskeeper writes, just before the plugin is saved. If a pass left a cell with a height gap against its neighbour that was **not there before** (for example a road merged into one cell while the next cell, from another mod, kept its old edge), the cell's edge is pulled to the neighbour and the change fades out over four vertices, the heights are re-encoded and the affected normals recomputed. It never touches a cell Groundskeeper does not write, so a seam that already exists in another mod stays that mod's. On the author's list it took the seams introduced by a run from 18 to 0. |
-| **Problem map** | Read-only. A window (button **Problem map...**, or tick *Open the problem map after Generate*) that scans your load order, outputs included, and draws what may **still** be wrong on a terrain map: height seams, possible water seams, floating objects left alone, and (optional, noisy) texture seams. Click a mark for the details and a `cow <worldspace> <x> <y>` console command that moves you there in game. It credits each seam to the mods that cause it, looking through Landscape Fixer's output, and hides seams that both come from Bethesda's own plugins. Marks are candidates, not proof. **3D view** opens the real terrain around a mark (or the last cell you clicked) as a 3D model you can rotate, pan and zoom, with the marks on it: a height seam shows as a red wall where the ground steps, and a floating object appears where it hangs. *Save picture...* exports the view as a PNG. Also on the command line: `--problem-map`. |
+| **Problem map** | Read-only. A window (button **Problem map...**, or tick *Open the problem map after Generate*) that scans your load order, outputs included, and draws what may **still** be wrong on a terrain map: height seams, possible water seams, floating objects left alone, and (optional, noisy) texture seams. Click a mark for the details and a `cow <worldspace> <x> <y>` console command that moves you there in game. It credits each seam to the mods that cause it, looking through Landscape Fixer's output, and hides seams that both come from Bethesda's own plugins. Marks are candidates, not proof. On a height seam the panel offers **Match neighbour** in both directions: it queues that pull as a hand fix, which Generate applies before the seam guard, so it is encoded and guarded like any generated cell. **3D view** opens the real terrain around a mark (or the last cell you clicked) as a 3D model you can rotate, pan and zoom, with the marks on it: a height seam shows as a red wall where the ground steps, and a floating object appears where it hangs. *Save picture...* exports the view as a PNG. Also on the command line: `--problem-map`. |
 | **Merge** | Folds every pass into the single output plugin using the PatchForeman merge, including a guard that stops "Two records with the same FormKey" write errors. |
 
 Official content (the game masters, Creation Club plugins) is always trusted and never offered for
@@ -91,12 +91,15 @@ first. Or build from source (see below).
    nothing else is deleted.
 3. Press **Scan for terrain conflicts**. Tick the mods whose terrain or water should be reverted,
    use **Make winner** on mods that should win, and tick the water mods to protect.
-4. Press **Preview** first. It runs everything and writes nothing. Then **Generate**.
+4. Press **Preview** first (the orange button). It runs everything, seam guard included, and writes nothing;
+   when it finishes it opens the problem map so you can flag fixes (step 6). Then press **Generate**.
 5. Enable `Groundskeeper.esp` (and any `_2`, `_3` files, adjacent in load order) after your
    landscape mods.
-6. Open the **Problem map** to see what may still be broken. Marks that remain are for a manual fix
-   (the Creation Kit, or a patch of your own); the map gives you the cell and the console command.
-   The map is always read-only.
+6. The **Problem map** opens by itself after a Preview (button **Problem map...** otherwise). On a **height
+   seam**, *Match neighbour* queues a fix for one of the two cells; **Generate** (in the map or the main
+   window) writes it, guarded like any other cell. Everything else - water, texture and floating marks -
+   is still a manual fix in the Creation Kit or a patch of your own; the map gives you the cell and the
+   console command. Apart from the queued fixes, the map writes nothing.
 
 ### Command line
 

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Ellipse = System.Windows.Shapes.Ellipse;
 using Microsoft.Win32;
 
@@ -40,6 +41,8 @@ public partial class MainWindow : Window
     // water mods in priority order; the ticked ones are the protected set
     List<string> _waterOrder = new();
     HashSet<string> _waterTicked = new(StringComparer.OrdinalIgnoreCase);
+    // seam repairs queued in the problem map: carried through Collect into the next run and saved with the settings
+    readonly List<SeamFinder.Core.ManualSeamFix> _manualFixes = new();
 
     public MainWindow()
     {
@@ -179,6 +182,8 @@ public partial class MainWindow : Window
         _winners = s.TerrainWinners.ToList();
         _waterOrder = s.WaterMods.ToList();
         _waterTicked = new HashSet<string>(s.WaterMods, StringComparer.OrdinalIgnoreCase);
+        _manualFixes.Clear();
+        _manualFixes.AddRange(s.ManualSeamFixes);
         if (_revert.Count > 0) ScanSummary.Text = $"{_revert.Count} mod(s) ticked for revert from last time. Scan again to see current conflicts.";
     }
 
@@ -204,6 +209,7 @@ public partial class MainWindow : Window
         RevertPlugins = _revert.OrderBy(x => x).ToList(),
         TerrainWinners = _winners.ToList(),
         WaterMods = _waterOrder.Where(w => _waterTicked.Contains(w)).ToList(),
+        ManualSeamFixes = _manualFixes,
         DryRun = dryRun,
     };
 
@@ -529,15 +535,16 @@ public partial class MainWindow : Window
             if (s.Mo2Profile == "") return "Pick an MO2 profile.";
         }
         if (needOutput && !s.OutputPluginName.EndsWith(".esp", StringComparison.OrdinalIgnoreCase)) return "The plugin name must end in .esp.";
-        if (!s.Seams && !s.TextureLayers && !s.Floating && s.RoadSourcePlugin == "") return "Switch on at least one pass.";
+        if (!s.Seams && !s.TextureLayers && !s.Floating && s.RoadSourcePlugin == "" && s.ManualSeamFixes.Count == 0) return "Switch on at least one pass.";
         if (s.RoadSourcePlugin != "" && HybridRunner.CheckRoadInputs(s.RoadSourcePlugin, s.RoadMaskFolder, s.RoadWorldspace) is { } roadProblem && roadProblem.StartsWith("Problem")) return roadProblem;
         return null;
     }
 
-    async void Run_Click(object sender, RoutedEventArgs e)
+    async void Run_Click(object sender, RoutedEventArgs e) => await RunAsync((string)((Button)sender).Tag == "dry");
+
+    async Task RunAsync(bool dry)
     {
         if (_busy) return;
-        var dry = (string)((Button)sender).Tag == "dry";
         var s = Collect(dry);
         if (Validate(s, !dry) is { } problem) { MessageBox.Show(this, problem, "Groundskeeper", MessageBoxButton.OK, MessageBoxImage.Information); return; }
 
@@ -550,18 +557,23 @@ public partial class MainWindow : Window
         try
         {
             var r = await Task.Run(() => HybridRunner.Run(s, Log));
-            Dispatcher.Invoke(() => FinishStages(true));
+            // The log lines arrive through BeginInvoke at Normal priority, and Invoke from this (UI) thread would run
+            // inline - ahead of the queue - so the "== Merge ==" heading would arrive after the stages were finished and
+            // leave Merge pulsing orange for good. Finishing at Background priority waits for every queued line first.
+            await Dispatcher.InvokeAsync(() => FinishStages(true), DispatcherPriority.Background);
             Log("");
             foreach (var n in r.Notes) Log("note: " + n);
             Log($"Seam cells {r.SeamCells}, texture cells {r.TextureCells}, road cells {r.RoadCells}, floating refs {r.FloatingRefs}, merged cells {r.MergedCells}.");
             if (!dry && s.OpenProblemMapAfter && r.OutputPaths.Count > 0) Dispatcher.Invoke(() => OpenMap(s, r.OutputPaths));
+            // a preview ends in the map: that is where fixes are flagged and the next Generate is asked for
+            else if (dry) Dispatcher.Invoke(() => OpenMap(s, null));
             SetBusy(false, dry ? $"Preview finished in {sw.Elapsed:mm\\:ss}. Nothing was written."
                 : r.OutputPaths.Count > 0 ? $"Wrote {string.Join(", ", r.OutputPaths.Select(Path.GetFileName))} in {sw.Elapsed:mm\\:ss}. Enable it after your other landscape mods."
                 : $"Finished in {sw.Elapsed:mm\\:ss}: no pass produced anything to write.");
         }
         catch (Exception ex)
         {
-            Dispatcher.Invoke(() => FinishStages(false));
+            await Dispatcher.InvokeAsync(() => FinishStages(false), DispatcherPriority.Background);
             Log("FAILED: " + ex.Message);
             SetBusy(false, "Failed - see the log.");
         }
@@ -574,7 +586,19 @@ public partial class MainWindow : Window
         OpenMap(s, null);
     }
 
-    void OpenMap(HybridSettings s, IEnumerable<string>? extraPlugins) => new ProblemMapWindow(s, extraPlugins) { Owner = this }.Show();
+    ProblemMapWindow? _map;
+
+    void OpenMap(HybridSettings s, IEnumerable<string>? extraPlugins)
+    {
+        // one map at a time: a new scan replaces the window the user was reading
+        if (_map is { IsVisible: true }) { var old = _map; _map = null; old.Close(); }
+        var w = new ProblemMapWindow(s, extraPlugins) { Owner = this };
+        _map = w;
+        w.Closed += (_, _) => { if (ReferenceEquals(_map, w)) _map = null; };
+        // Generate from inside the map: the map is stale the moment a run starts, so close it first
+        w.GenerateRequested += () => { if (_busy) return; w.Close(); _ = RunAsync(false); };
+        w.Show();
+    }
 
     void SetBusy(bool busy, string status)
     {

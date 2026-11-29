@@ -46,6 +46,11 @@ public sealed class HybridSettings
     /// <summary>Water mods to protect, in priority order (first wins): wherever another plugin has overwritten the water of
     /// one of these, its water is restored. Empty = no named water protection.</summary>
     public List<string> WaterMods { get; set; } = new();
+
+    /// <summary>Seam repairs queued by hand from the problem map (match-neighbour). Written by the next run, on top of
+    /// the generated passes and before the seam guard, so a hand fix is guarded exactly like a generated cell.
+    /// Empty = none.</summary>
+    public List<ManualSeamFix> ManualSeamFixes { get; set; } = new();
     /// <summary>True = run every pass and the merge but write nothing into the output folder.</summary>
     public bool DryRun { get; set; }
 
@@ -452,7 +457,7 @@ public static partial class HybridRunner
                 flo = r.RefsCorrected; return Outs(r.OutputPath, r.AllOutputPaths);
             });
 
-            if (patches.Count == 0)
+            if (patches.Count == 0 && s.ManualSeamFixes.Count == 0)
             {
                 log("No pass produced a patch - nothing to merge.");
                 return new(true, seam, tex, road, flo, 0, Array.Empty<string>(), notes);
@@ -471,7 +476,7 @@ public static partial class HybridRunner
                     if (IsOwnOutput(Path.GetFileName(f), s.OutputPluginName)) File.Delete(f); // only this tool's own names
             }
             var merged = MergeEngine.RunForResolvedPlugins(mergeOrder, sources, s.OutputPluginName, mergeOut, log,
-                dryRun: false, matchNeighborsToTrustedChain: s.MatchNeighborsToTrustedChain);
+                dryRun: false, matchNeighborsToTrustedChain: s.MatchNeighborsToTrustedChain, manualSeamFixes: s.ManualSeamFixes);
             log($"Merge: {swMerge.Elapsed.TotalSeconds:F1} s");
             var cells = merged.Stats.CellsFromOneSource + merged.Stats.CellsHeightAndTextureMerged;
             if (merged.Stats.PlacedRefsForwarded > 0) log($"Merge also forwarded {merged.Stats.PlacedRefsForwarded} placed reference(s).");

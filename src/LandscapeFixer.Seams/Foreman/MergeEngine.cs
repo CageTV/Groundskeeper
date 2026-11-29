@@ -98,7 +98,7 @@ public static class MergeEngine
         string outputDirectory,
         Action<string> log,
         bool dryRun,
-        bool matchNeighborsToTrustedChain = false)
+        bool matchNeighborsToTrustedChain = false, IReadOnlyList<ManualSeamFix>? manualSeamFixes = null)
     {
         var mergedFolder = Path.Combine(Path.GetTempPath(), "PatchForeman-" + Guid.NewGuid().ToString("N"));
         log($"Staging {loadOrder.Count} plugin files into {mergedFolder} ...");
@@ -112,7 +112,7 @@ public static class MergeEngine
                 .WithTargetDataFolder(mergedFolder)
                 .Build();
             var priorityIndex = modKeys.Select((k, idx) => (k, idx)).ToDictionary(x => x.k, x => x.idx);
-            return GenerateCore(env.LinkCache, env.LoadOrder, priorityIndex, mergedFolder, sources, outputPluginName, outputDirectory, log, dryRun, loadOrder, matchNeighborsToTrustedChain);
+            return GenerateCore(env.LinkCache, env.LoadOrder, priorityIndex, mergedFolder, sources, outputPluginName, outputDirectory, log, dryRun, loadOrder, matchNeighborsToTrustedChain, manualSeamFixes);
         }
         finally
         {
@@ -137,7 +137,7 @@ public static class MergeEngine
         string outputDirectory,
         Action<string> log,
         bool dryRun,
-        bool matchNeighborsToTrustedChain = false)
+        bool matchNeighborsToTrustedChain = false, IReadOnlyList<ManualSeamFix>? manualSeamFixes = null)
     {
         using var env = GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter>
             .Create(GameRelease.SkyrimSE)
@@ -158,7 +158,7 @@ public static class MergeEngine
             .Select(listing => new Mo2Resolver.ResolvedPlugin(listing.ModKey.FileName, Path.Combine(dataFolderPath, listing.ModKey.FileName)))
             .ToList();
 
-        return GenerateCore(env.LinkCache, env.LoadOrder, priorityIndex, dataFolderPath, sources, outputPluginName, outputDirectory, log, dryRun, loadOrder, matchNeighborsToTrustedChain);
+        return GenerateCore(env.LinkCache, env.LoadOrder, priorityIndex, dataFolderPath, sources, outputPluginName, outputDirectory, log, dryRun, loadOrder, matchNeighborsToTrustedChain, manualSeamFixes);
     }
 
     static bool IsPluginPresent(List<Mo2Resolver.ResolvedPlugin> loadOrder, string fileName) =>
@@ -175,7 +175,8 @@ public static class MergeEngine
         Action<string> log,
         bool dryRun,
         List<Mo2Resolver.ResolvedPlugin> loadOrder,
-        bool matchNeighborsToTrustedChain)
+        bool matchNeighborsToTrustedChain,
+        IReadOnlyList<ManualSeamFix>? manualSeamFixes = null)
     {
         // Fail loud, not silent, if a source tool's output isn't even active -
         // a merge that quietly skips a whole tool's contribution is worse
@@ -192,7 +193,8 @@ public static class MergeEngine
         };
         log($"Source plugins found active: LandscapeSeamFixer={present.SeamFixer}, RoadMaskMerger={present.RoadMask}, " +
             $"LandscapeTextureFixer={present.TextureFixer}, FloatingObjectFixer={present.FloatingFixer}, SnowFixer={present.SnowFixer}");
-        if (!present.SeamFixer && !present.RoadMask && !present.TextureFixer && !present.FloatingFixer && !present.SnowFixer)
+        if (!present.SeamFixer && !present.RoadMask && !present.TextureFixer && !present.FloatingFixer && !present.SnowFixer
+            && manualSeamFixes is not { Count: > 0 })
         {
             throw new InvalidOperationException(
                 "None of the 5 source tool outputs were found active in the load order - nothing to merge. " +
@@ -574,6 +576,25 @@ public static class MergeEngine
                 if (snowFixerBaseRecordsForwarded > 0)
                     log($"  Forwarded {snowFixerBaseRecordsForwarded} Snow Fixer base-record (Static/Furniture/MoveableStatic) Flags override(s).");
             }
+        }
+
+        // --- Hand-made seam fixes from the problem map ---
+        // Written here, on top of the merged terrain and before the seam guard below, so a hand fix is encoded and
+        // guarded exactly like a generated cell: if it opens a seam the guard cannot settle, the guard reverts it.
+        if (manualSeamFixes is { Count: > 0 })
+        {
+            log($"== Manual seam fixes: {manualSeamFixes.Count} queued ==");
+            var manual = SeamFinder.Core.ManualSeamFixer.Apply(patchMod, linkCache, priorityIndex, outputPluginName, manualSeamFixes, log);
+            foreach (var m in manual.Messages.Take(40)) log(m);
+            if (manual.Messages.Count > 40) log($"  ... and {manual.Messages.Count - 40} more.");
+
+            // the neighbor-match pass below must treat these cells as ours, or it would pull their fresh edges back
+            foreach (var manualWs in patchMod.Worldspaces)
+                foreach (var manualBlock in manualWs.SubCells)
+                    foreach (var manualSub in manualBlock.Items)
+                        foreach (var manualCell in manualSub.Items)
+                            if (manualCell.Landscape is { } manualLand && manualCell.Grid is { } manualGrid)
+                                writtenLandscapes[(manualWs.FormKey, manualGrid.Point.X, manualGrid.Point.Y)] = manualLand;
         }
 
         // --- Optional: match untouched neighbors to the trusted chain ---

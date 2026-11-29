@@ -18,6 +18,12 @@ public partial class ProblemMapWindow : Window
     (int X, int Y)? _lastCell;
     SeamFinder.Core.ReliefSession? _relief;
 
+    // the shared queue in the settings object this window was opened with: the main window writes it on Generate
+    List<SeamFinder.Core.ManualSeamFix> Fixes => _settings.ManualSeamFixes;
+
+    /// <summary>Raised when the user presses Generate here: the main window closes this map and runs the full generation.</summary>
+    public event Action? GenerateRequested;
+
     /// <param name="extraPlugins">Plugins to append at the end of the load order for the scan, to preview a fresh output before it is enabled.</param>
     public ProblemMapWindow(HybridSettings settings, IEnumerable<string>? extraPlugins = null)
     {
@@ -29,6 +35,7 @@ public partial class ProblemMapWindow : Window
         Closed += (_, _) => { try { _relief?.Dispose(); } catch { } };
         Map.CellHovered += (x, y) => HoverText.Text = $"Cell ({x}, {y})   console: cow {SelectedWorld} {x} {y}";
         Loaded += async (_, _) => await ScanAsync();
+        UpdateQueued();
     }
 
     string SelectedWorld => WorldCombo.SelectedItem as string ?? "Tamriel";
@@ -122,6 +129,47 @@ public partial class ProblemMapWindow : Window
         CopyButton.IsEnabled = m is not null;
         if (m is not null) ReliefButton.IsEnabled = true;
         Details.Text = m is null ? "Nothing selected." : $"{m.Detail}\n{m.ConsoleCommand}";
+        var seam = m is { Kind: ProblemKind.HeightSeam };
+        FixPanel.Visibility = seam ? Visibility.Visible : Visibility.Collapsed;
+        if (seam && m is not null)
+        {
+            FixFromButton.Content = $"Move ({m.X},{m.Y}) onto ({m.X2},{m.Y2})";
+            FixToButton.Content = $"Move ({m.X2},{m.Y2}) onto ({m.X},{m.Y})";
+        }
+    }
+
+    // ---- hand fixes: match a selected height seam's neighbour ----
+
+    void FixFrom_Click(object sender, RoutedEventArgs e) => QueueFix(_current, moveFirst: true);
+
+    void FixTo_Click(object sender, RoutedEventArgs e) => QueueFix(_current, moveFirst: false);
+
+    void QueueFix(ProblemMark? m, bool moveFirst)
+    {
+        if (m is not { Kind: ProblemKind.HeightSeam }) return;
+        var fix = moveFirst
+            ? new SeamFinder.Core.ManualSeamFix(SelectedWorld, m.X, m.Y, m.X2, m.Y2)
+            : new SeamFinder.Core.ManualSeamFix(SelectedWorld, m.X2, m.Y2, m.X, m.Y);
+        if (!Fixes.Contains(fix)) Fixes.Add(fix);
+        UpdateQueued();
+    }
+
+    void Generate_Click(object sender, RoutedEventArgs e) => GenerateRequested?.Invoke();
+
+    void UpdateQueued()
+    {
+        GenerateButton.Content = Fixes.Count == 0 ? "Generate" : $"Generate with {Fixes.Count} fix(es)";
+        GenerateButton.ToolTip = Fixes.Count == 0
+            ? "Closes this map and runs the full Generate (nothing queued yet)."
+            : "Closes this map and runs the full Generate, writing and guarding the queued fixes.";
+        if (Fixes.Count == 0)
+        {
+            FixQueued.Text = "Nothing queued. A queued fix is written by the next Generate, after the generated passes.";
+            return;
+        }
+        var shown = string.Join("; ", Fixes.Take(3).Select(f => f.ToString()));
+        FixQueued.Text = $"{Fixes.Count} fix(es) queued" + (Fixes.Count > 3 ? $" (first three: {shown}, ...)" : $": {shown}")
+            + ". Press Preview in the main window to see what they would do (it writes nothing), then Generate to write them. Scan again: a fixed seam should no longer be marked.";
     }
 
     void SelectInList(ProblemMark m)
