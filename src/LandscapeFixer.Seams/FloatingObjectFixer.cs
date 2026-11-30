@@ -91,6 +91,46 @@ public static class FloatingObjectFixer
     // steps of 8 units each) but well below a real alpine cliff face.
     const float MaxRoughnessForReliableCheck = 500f;
 
+    // "Resting on the ground beside its origin" test (2026-11-30). The floating test samples the terrain at the
+    // reference's ORIGIN only. A long road piece or a bridge can have its origin in a hollow or a river bed while
+    // the object itself lies level with the ground around it; lowering it to the hollow buries it (NVR stone bridge,
+    // Whiterun road pieces: ground 100-300 units to the sides rose to the object's own height). So a reference
+    // whose ORIGINAL height is within the threshold of the terrain at several points on two rings around its origin
+    // is resting on that ground and is not floating. Samples outside the cell are skipped (only this cell's heights
+    // are at hand), so objects at a cell edge get fewer chances and are judged more strictly, as before.
+    const int RingSupportMinSamples = 4;
+    static readonly float[] RingSupportRadii = { 150f, 300f };
+
+    // True when the reference rests on the ground beside its origin: at least RingSupportMinSamples ring samples
+    // lie within the threshold of its original height, OR it SPANS a gap - at one radius the ground on two opposite
+    // sides is within the threshold (a bridge over a river bed, a road piece over a dip). The radii are 150 and 300
+    // plus, for an object wider than that, half and the whole of its own footprint radius (capped at 1500), so a
+    // bridge whose ends are further out than 300 units is still seen to land on the banks.
+    static bool IsRestingOnSurroundingGround(float[,] heights, float localX, float localY, float refZ, float thresholdUnits, float footprintRadius)
+    {
+        var radii = new List<float>(RingSupportRadii);
+        var fp = MathF.Min(footprintRadius, 1500f);
+        if (fp > 300f) { radii.Add(fp * 0.5f); radii.Add(fp); }
+
+        int count = 0;
+        Span<bool> near = stackalloc bool[8];
+        foreach (var radius in radii)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                near[k] = false;
+                var a = k * (MathF.PI / 4f);
+                var sx = localX + radius * MathF.Cos(a);
+                var sy = localY + radius * MathF.Sin(a);
+                if (sx is < 0f or > 4096f || sy is < 0f or > 4096f) continue;
+                if (Math.Abs(refZ - HeightmapDecoder.GetInterpolatedHeight(heights, sx, sy)) < thresholdUnits) { near[k] = true; count++; }
+            }
+            for (int k = 0; k < 4; k++)
+                if (near[k] && near[k + 4]) return true;   // ground at the object's height on both sides: it spans
+        }
+        return count >= RingSupportMinSamples;
+    }
+
     // See HeightmapDecoder.GetNearbyTerrainVariance for the full reasoning -
     // confirmed necessary on a real 2026-09-12 live test where a cliff-edge
     // rock's own immediate quad read as smooth (Roughness=72) while terrain
@@ -475,6 +515,7 @@ public static class FloatingObjectFixer
         var groundCache = new Dictionary<FormKey, (bool Ok, string? EditorId, float Radius, IPlaceableObjectGetter? Record)>();
         var candidates = new List<FloatingCandidate>();
         int checkedCount = 0;
+        int restingOnSurroundingGround = 0;
         // (worldspace, gridX, gridY) -> cell FormKey, built alongside the main
         // loop below so the collision-awareness pass (after this loop) can
         // look up a candidate's neighbor cells without a second full scan.
@@ -687,6 +728,14 @@ public static class FloatingObjectFixer
                 if (Math.Abs(delta) < thresholdUnits) continue;
                 if (Math.Abs(delta) > MaxPlausibleDeltaUnits) continue;
 
+                // Above the terrain at the origin but level with the ground around it: a long object whose origin
+                // sits in a hollow (see RingSupportCount). Not floating; lowering it would bury it.
+                if (delta > 0f && IsRestingOnSurroundingGround(heights, localX, localY, pos.Z, thresholdUnits, footprintRadiusWorld))
+                {
+                    restingOnSurroundingGround++;
+                    continue;
+                }
+
                 // The plugin that actually wins THIS reference, not just
                 // whichever plugin wins the cell overall - a later plugin
                 // can override one specific ref's position without ever
@@ -720,6 +769,7 @@ public static class FloatingObjectFixer
         }
 
         log($"Checked {checkedCount} ground-resting placed objects; {candidates.Count} sit more than {thresholdUnits:F0} units from the terrain beneath them.");
+        log($"  {restingOnSurroundingGround} reference(s) above the terrain at their origin were left alone: level with the ground around it (a road piece or bridge over a hollow), not floating.");
         log($"  [timing] cell/reference scan: {swScan.Elapsed.TotalSeconds:F1} s");
 
         if (resolveAssetPath is not null && candidates.Count > 0)

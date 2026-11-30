@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (2026-11-30)
+
+- Floating objects: a road piece or bridge whose origin sits in a hollow or river bed, but whose ends rest on ground at its own height, is no longer lowered into the hollow (it was buried). A reference above the terrain at its origin is left alone when the ground around it - on a ring, or on both opposite sides at the object's own reach - is within the threshold of its original height. On a full load order (about 1,700 flagged objects), every correction of 200 units or more was unchanged; the ones no longer made were all between 96 and 172 units.
+
 ## 1.0.4 (2026-11-29)
 
 - Problem map: the side you queue is shown on the button itself - the chosen **Match neighbour** button turns orange with dark text, and the other stays grey, so the direction you picked is visible without reading the queue line. Choosing the opposite side replaces the queued direction (a seam is fixed one way), and a seam that is already queued shows its side again when you select it.
