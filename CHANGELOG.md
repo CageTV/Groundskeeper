@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6 (2026-12-01)
+
+- Seams: a shared edge that is off by a single height step (8 units) is now repaired. The seam guard used to ignore gaps up to 8 units, which left a hairline crack at one vertex between two cells (for example Katla's Farm, cells -19,23 and -18,23). It now repairs gaps over 4 units.
+- Seams: the guard no longer undoes a repair on a cell that was already steep before the repair, which had opened a large seam in one cell while testing the lower tolerance.
+
 ## 1.0.5 (2026-11-30)
 
 - Floating objects: a road piece or bridge whose origin sits in a hollow or river bed, but whose ends rest on ground at its own height, is no longer lowered into the hollow (it was buried). A reference above the terrain at its origin is left alone when the ground around it - on a ring, or on both opposite sides at the object's own reach - is within the threshold of its original height. On a full load order (about 1,700 flagged objects), every correction of 200 units or more was unchanged; the ones no longer made were all between 96 and 172 units.

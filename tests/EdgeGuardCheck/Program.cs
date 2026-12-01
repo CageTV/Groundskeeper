@@ -86,6 +86,19 @@ var after2 = HeightsOf(p2);
 var same = true; for (var x = 0; x <= 32; x++) for (var y = 0; y <= 32; y++) same &= Math.Abs(after2[x, y] - before2[x, y]) < 0.01f;
 Check("case 2: an edit away from the edges is left exactly as it was", same && r2.EdgesRepaired == 0 && r2.CellsAdjusted == 0, $"edges repaired {r2.EdgesRepaired}");
 
+// ---- case 3: ONE edge vertex moved by a single raw step (8 units), as a trusted-terrain restore left it in game ----
+var p3 = BuildPatch(h => { h[10, 32] += 8f; });
+var r3 = EdgeGuard.Run(p3, env.LinkCache, prio, "Patch.esp", Console.WriteLine);
+var after3 = HeightsOf(p3);
+Check("case 3: a one-step (8 unit) gap on a single edge vertex is repaired", GapNorth(after3) < 4f && r3.EdgesRepaired >= 1, $"gap now {GapNorth(after3):F0} units, edges repaired {r3.EdgesRepaired}");
+
+// ---- case 4: a cell that already holds a very steep step (1008 units, legal in VHGT) and also has a one-step edge gap ----
+var p4 = BuildPatch(h => { h[16, 16] += 1008f; h[10, 32] += 8f; });
+var r4 = EdgeGuard.Run(p4, env.LinkCache, prio, "Patch.esp", Console.WriteLine);
+var after4 = HeightsOf(p4);
+Check("case 4: the edge gap is repaired and the cell is NOT reverted because of a steep step it already had", GapNorth(after4) < 4f && r4.CellsReverted == 0 && Math.Abs(after4[16, 16] - 1008f) < 1f,
+    $"gap {GapNorth(after4):F0}, reverted {r4.CellsReverted}, spike {after4[16, 16]:F0}");
+
 Console.WriteLine(ok ? "ALL PASS" : "FAILED");
 try { Directory.Delete(dir, true); } catch { }
 return ok ? 0 : 1;

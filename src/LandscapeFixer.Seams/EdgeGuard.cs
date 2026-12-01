@@ -21,8 +21,10 @@ public static class EdgeGuard
 {
     public sealed record Result(int CellsAdjusted, int EdgesRepaired, int CellsReverted, IReadOnlyList<string> Messages);
 
-    /// <summary>A gap this small is the heightmap's own rounding, not a seam (one raw VHGT step is 8 units).</summary>
-    internal const float Tolerance = 8f;
+    /// <summary>A gap this small is the heightmap's own rounding, not a seam. Heights are stored in whole 8-unit steps and a repair pulls
+    /// an edge exactly onto its neighbour's value, so what rounding leaves behind is at most half a step (4 units). A gap of one full
+    /// step (8) is a real crack: one edge vertex moved without its neighbour (seen in game as a thin black slit along a cell border).</summary>
+    internal const float Tolerance = 4f;
     /// <summary>The plugin must have made the gap this much worse than it was before to count as introduced.</summary>
     const float WorseBy = 4f;
     /// <summary>Vertices over which an edge correction fades out toward the cell's interior.</summary>
@@ -142,7 +144,11 @@ public static class EdgeGuard
         foreach (var (key, c) in mine)
         {
             if (!c.Modified) continue;
-            if (MaxAdjacentStep(c.Heights) > MaxStep)
+            // Only a repair that itself pushed the terrain past the format's limit is a reason to give up. A cell that was already
+            // steeper than MaxStep before the guard touched it (a merged road or cliff the format holds fine) must keep its terrain:
+            // reverting it would open a far bigger seam against the neighbours that were merged with it.
+            var steepNow = MaxAdjacentStep(c.Heights);
+            if (steepNow > MaxStep && steepNow > MaxAdjacentStep(c.Original) + 0.5f)
             {
                 c.Heights = (float[,])c.Previous.Clone(); c.Reverted = true; reverted++;
                 messages.Add($"  cell ({key.X},{key.Y}): the repair would be too steep for the terrain format; the cell keeps its terrain from before this plugin.");
