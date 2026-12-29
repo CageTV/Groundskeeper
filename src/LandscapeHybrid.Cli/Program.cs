@@ -26,6 +26,7 @@ var direct = args.Length >= 1 && args[0] == "--direct";
 var planOnly = args.Contains("--plan");
 var waterReport = Arg(args, "--water-report");
 var problemMap = Arg(args, "--problem-map");
+var navAudit = Arg(args, "--navmesh-audit");
 if (!mo2 && !direct)
 {
     Console.WriteLine("Usage:");
@@ -34,6 +35,7 @@ if (!mo2 && !direct)
     Console.WriteLine("  options: --name= --no-seams --no-textures --floating --floating-threshold= --floating-worldspace=");
     Console.WriteLine("           --road-plugin= --road-masks= --trust-northern-roads --match-neighbors");
     Console.WriteLine("           --revert=<plugin> --water-mod=<plugin> --plan --write   (dry run unless --write)");
+    Console.WriteLine("           --navmesh-audit=<report.csv>   (read-only)");
     return 2;
 }
 
@@ -67,6 +69,13 @@ try
     {
         var rows = HybridRunner.WaterSeams(s, Console.WriteLine, waterReport);
         Console.WriteLine($"{rows.Count} possible water seams; {rows.Count(r => r.ExposedVertices >= 10)} with 10 or more of the 33 edge vertices exposed.");
+        return 0;
+    }
+    if (navAudit is not null)
+    {
+        var rows = HybridRunner.NavmeshAuditReport(s, Console.WriteLine, navAudit);
+        foreach (var g in rows.GroupBy(r => r.Kind).OrderBy(g => g.Key)) Console.WriteLine($"{g.Key}: {g.Count(r => !r.BaseGame)} from mods, {g.Count(r => r.BaseGame)} already in the base game");
+        Console.WriteLine($"Wrote {navAudit} ({rows.Count} findings). Nothing else was changed.");
         return 0;
     }
     if (problemMap is not null)

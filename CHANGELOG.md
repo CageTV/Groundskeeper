@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 (2026-12-28)
+
+- Flat world maps (Flat World Map Framework and its map mods): a worldspace that any map mod gives a flat map now keeps its camera and map offset in the output, even if a later plugin had reverted them.
+- Command line: new read-only `--navmesh-audit=<report.csv>` check of exterior navmesh and occlusion planes, marking what the base game already has. It changes no plugin.
+
 ## 1.0.6 (2026-12-01)
 
 - Seams: a shared edge that is off by a single height step (8 units) is now repaired. The seam guard used to ignore gaps up to 8 units, which left a hairline crack at one vertex between two cells (for example Katla's Farm, cells -19,23 and -18,23). It now repairs gaps over 4 units.

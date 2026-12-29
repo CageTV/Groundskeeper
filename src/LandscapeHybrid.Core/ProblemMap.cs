@@ -154,6 +154,20 @@ public static partial class HybridRunner
         return new ProblemMapData(marks, overT.Result.Cells, order.Count, notes) { LoadOrder = order };
     }
 
+    /// <summary>Read-only navmesh and occlusion-plane audit of the load order as the game will see it.</summary>
+    public static List<NavFinding> NavmeshAuditReport(HybridSettings s, Action<string> log, string csvPath)
+    {
+        var order = Resolve(s, log).All;
+        var found = NavmeshAudit.Run(order, log);
+        // The base game trips several of these checks by itself: run it alone and mark what is not any mod's doing.
+        log("Running the same checks on the official masters alone, as the baseline...");
+        var stock = NavmeshAudit.Run(order.Where(p => OfficialPlugins.Contains(p.FileName)).ToList(), log)
+            .GroupBy(f => (f.Kind, f.Record)).ToDictionary(g => g.Key, g => g.Max(f => f.Count));
+        found = found.Select(f => stock.TryGetValue((f.Kind, f.Record), out var n) && f.Count <= n ? f with { BaseGame = true } : f).ToList();
+        NavmeshAudit.WriteCsv(found, csvPath);
+        return found;
+    }
+
     public static void WriteProblemCsv(ProblemMapData d, string path)
     {
         static string Q(string v) => "\"" + v.Replace("\"", "\"\"") + "\"";

@@ -623,6 +623,7 @@ public static class MergeEngine
 
         // Every worldspace this patch carries as a parent of a cell or reference it wrote gets the winning worldspace record's own fields back.
         RestoreWorldspaceRecords(patchMod, linkCache, toolOutputs, priorityIndex, outputModKey, log);
+        SeamFinder.Core.FlatWorldMaps.Apply(patchMod, linkCache, toolOutputs, log);   // after the restore: it would copy a reverted map back
 
         var stats = new CellMergeStats(cellsFromOneSource, cellsMerged, waterDisagreements, refsForwarded,
             cellsSnowFlagApplied, cellsSnowFixerOnlySkipped, snowFixerBaseRecordsForwarded, neighborStats);
